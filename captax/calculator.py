@@ -2567,19 +2567,21 @@ req_after_tax_returns_savers : np.ndarray
                 )
             )
 
+            # Discount rates net of inflation indexing of undepreciated basis
+            adjusted_discount_rates = nominal_discount_rates - adjusted_inflation_rates
+
             # PV of Modified Accelerated Cost Recovery System (MACRS)
             # depreciation
             PV_tax_depreciation_detailed_industry = (
                 geometric_rate_of_decay
                 / (
                     geometric_rate_of_decay
-                    + nominal_discount_rates
-                    - adjusted_inflation_rates
+                    + adjusted_discount_rates
                 )
                 * (
                     1.0
                     - np.exp(
-                        -(geometric_rate_of_decay + nominal_discount_rates)
+                        -(geometric_rate_of_decay + adjusted_discount_rates)
                         * years_before_switching_to_straight_line
                     )
                 )
@@ -2587,11 +2589,11 @@ req_after_tax_returns_savers : np.ndarray
                 -geometric_rate_of_decay * years_before_switching_to_straight_line
             ) * (
                 np.exp(
-                    -nominal_discount_rates * years_before_switching_to_straight_line
+                    -adjusted_discount_rates * years_before_switching_to_straight_line
                 )
-                - np.exp(-nominal_discount_rates * recovery_periods)
+                - np.exp(-adjusted_discount_rates * recovery_periods)
             ) / (
-                nominal_discount_rates
+                adjusted_discount_rates
                 * (recovery_periods - years_before_switching_to_straight_line)
             )
 
@@ -2954,8 +2956,10 @@ req_after_tax_returns_savers : np.ndarray
 
         # Expand dimensions of arrays used in calculations
         # -----------------------------------------------------------------------
+        # Inflation adjustments for inventories are the shares using LIFO. Only
+        # inventories not using LIFO have their inflationary gains taxed.
         adjusted_inflation_rates = self._combine_detailed_industry(
-            inflation_adjustments * inflation_rate, detailed_industry_weights
+            (1.0 - inflation_adjustments) * inflation_rate, detailed_industry_weights
         )
 
         adjusted_inflation_rates = self._expand_array(
